@@ -1091,6 +1091,28 @@ function tooltip(name, scenario) {
 function fit(map, bounds, maxZoom = 10) {
   map.fitBounds(bounds, {padding: [18, 18], maxZoom, animate: false});
 }
+function fitVisibleMaps(bounds, maxZoom = 9) {
+  const isYield = document.getElementById("view").value === "production";
+  const visible = panels.filter(panel => isYield ? Boolean(panel.scenario.kind) : !panel.scenario.kind);
+  const previousSync = syncing;
+  syncing = true;
+  try {
+    for (const panel of visible) panel.map.invalidateSize({pan: false});
+    const usable = visible.filter(panel => panel.map.getSize().x > 0 && panel.map.getSize().y > 0);
+    if (!usable.length) return;
+    const reserve = countryMenu.value ? Math.max(...usable.map(panel => {
+      const legend = panel.legend || panel.riskLegend?.getContainer();
+      return legend && !legend.hidden ? Math.min(panel.map.getSize().x * 0.42, legend.getBoundingClientRect().width + 16) : 0;
+    })) : 0;
+    const target = bounds.pad(0.08);
+    // Fit against the tightest visible viewport, never the hidden risk maps.
+    const candidates = usable.map(panel => ({panel, zoom: Math.min(maxZoom, panel.map.getBoundsZoom(target, false, [44 + reserve, 56]))}));
+    const tightest = candidates.reduce((a,b) => b.zoom < a.zoom ? b : a);
+    tightest.panel.map.fitBounds(target, {paddingTopLeft: [22,22], paddingBottomRight: [22+reserve,34], maxZoom: tightest.zoom, animate: false});
+    const center = tightest.panel.map.getCenter(), zoom = tightest.panel.map.getZoom();
+    for (const panel of panels) if (panel !== tightest.panel) panel.map.setView(center, zoom, {animate: false});
+  } finally { syncing = previousSync; }
+}
 const panels = [...scenarios, ...productionScenarios].map(scenario => {
   const map = L.map(scenario.container, {minZoom: 0, maxZoom: 12, zoomSnap: 0.25, zoomDelta: 0.75});
   const countryLabels = Object.entries(countryLabelLocations).map(([name, coordinates]) =>
@@ -1210,7 +1232,7 @@ function selectProvince(name, zoom = false) {
   }
   provinceMenu.value = name;
   updateStyles();
-  if (zoom && name) fit(panels[0].map, panels[0].byName.get(name).getBounds());
+  if (zoom && name) fitVisibleMaps(panels[0].byName.get(name).getBounds(), 10);
   updateHarvest();
   showDetails();
 }
@@ -1386,23 +1408,22 @@ document.getElementById("view").addEventListener("change", event => {
   document.getElementById("production-maps").hidden = !isProduction;
   document.querySelector("h1").textContent = isProduction ? "TMSI SFA · Crop yield" : "TMSI SFA · Overall climate-crop risk";
   document.querySelector("main > p").textContent = isProduction ? "Compare historical crop yield, SSP projections and percentage change. All maps pan and zoom together." : "Hover for the risk class. Click a province to compare its hazard classifications. Both maps pan and zoom together.";
-  const center = panels[0].map.getCenter(), zoom = panels[0].map.getZoom();
-  syncing = true;
-  try { for (const {map} of panels) { map.invalidateSize({pan: false}); map.setView(center, zoom, {animate: false}); } } finally { syncing = false; }
-  updateProductionLegend(); updateHarvest(); showDetails();
+  updateProductionLegend();
+  fitVisibleMaps(countryBounds.get(countryMenu.value) || southeastAsiaBounds);
+  updateHarvest(); showDetails();
 });
 provinceMenu.addEventListener("change", () => selectProvince(provinceMenu.value, true));
 function showCountry(country, map = panels[0].map) {
   countryMenu.value = country;
   if (selected && (!country || provinceCountries.get(selected) !== country)) selectProvince("");
   updateProvinceMenu();
-  fit(map, countryBounds.get(country) || southeastAsiaBounds);
   updateStyles(); updateHarvest(); showDetails();
   updateRanking();
+  fitVisibleMaps(countryBounds.get(country) || southeastAsiaBounds);
 }
 countryMenu.addEventListener("change", () => showCountry(countryMenu.value));
 document.getElementById("world-view").addEventListener("click", () => {
-  fit(panels[0].map, worldBounds);
+  fitVisibleMaps(worldBounds, 2);
 });
 function cropSymbol(crop) {
   const drawings = {
