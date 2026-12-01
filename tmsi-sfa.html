@@ -809,6 +809,7 @@ small { display: block; color: #40576b; margin-top: 9px; }
 <label for="crop">Crop</label><select id="crop"></select>
 <label for="country">Country</label><select id="country"></select>
 <button id="world-view" type="button">World view</button>
+<button id="compare-provinces" type="button" aria-controls="production-ranking" hidden>Compare provinces</button>
 </div>
 <div class="layout">
 <div class="maps" id="risk-maps">
@@ -923,6 +924,9 @@ function rankingRows() {
 function updateRanking() {
   const chart = document.getElementById("production-ranking");
   if (!chart) return;
+  const shortcut = document.getElementById("compare-provinces");
+  shortcut.hidden = document.getElementById("view").value !== "production" || !countryMenu.value;
+  shortcut.textContent = "Compare provinces · " + countryMenu.value;
   chart.hidden = !countryMenu.value;
   if (!countryMenu.value) { chart.replaceChildren(); return; }
   const rows = rankingRows();
@@ -1424,6 +1428,13 @@ function showCountry(country, map = panels[0].map) {
 countryMenu.addEventListener("change", () => showCountry(countryMenu.value));
 document.getElementById("world-view").addEventListener("click", () => {
   fitVisibleMaps(worldBounds, 2);
+});
+document.getElementById("compare-provinces").addEventListener("click", () => {
+  updateRanking();
+  const chart = document.getElementById("production-ranking");
+  chart.tabIndex = -1;
+  chart.scrollIntoView({behavior: "smooth", block: "start"});
+  chart.focus({preventScroll: true});
 });
 function cropSymbol(crop) {
   const drawings = {
