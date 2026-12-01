@@ -802,10 +802,10 @@ small { display: block; color: #40576b; margin-top: 9px; }
 </head>
 <body>
 <main>
-<h1>TMSI SFA · Climate-crop risk</h1>
+<h1>TMSI SFA · Overall climate-crop risk</h1>
 <p>Hover for the risk class. Click a province to compare its hazard classifications. Both maps pan and zoom together.</p>
 <div class="controls">
-<label for="view">View</label><select id="view"><option value="risk">Climate-crop risk</option><option value="production">Crop yield</option></select>
+<label for="view">View</label><select id="view"><option value="risk">Overall climate-crop risk</option><option value="production">Crop yield</option></select>
 <label for="crop">Crop</label><select id="crop"></select>
 <label for="country">Country</label><select id="country"></select>
 <button id="world-view" type="button">World view</button>
@@ -1026,14 +1026,14 @@ function addRiskLegend(map) {
   const control = L.control({position: "bottomleft"});
   control.onAdd = () => {
     const legend = node("section", undefined, "risk-legend");
-    legend.setAttribute("aria-label", "Climate-crop risk legend");
+    legend.setAttribute("aria-label", "Overall climate-crop risk legend");
     const keys = node("div", undefined, "risk-legend-keys");
     for (const risk of [...Object.values(riskClasses), noData]) {
       const item = node("div", undefined, "key");
       item.append(swatch(risk.color), risk.label);
       keys.append(item);
     }
-    legend.append(node("h3", "Climate-crop risk"), keys);
+    legend.append(node("h3", "Overall climate-crop risk"), keys);
     L.DomEvent.disableClickPropagation(legend);
     L.DomEvent.disableScrollPropagation(legend);
     return legend;
@@ -1083,7 +1083,7 @@ function tooltip(name, scenario) {
   const values = record(name, scenario);
   tip.append(node("strong", name), values.unverified
     ? "Workbook match unverified"
-    : "Climate-crop risk: " + (values.mixedRisk
+    : "Overall climate-crop risk: " + (values.mixedRisk
       ? values.entries.map(entry => riskText(entry.risk)).join(" / ")
       : riskText(values.risk)));
   return tip;
@@ -1322,7 +1322,6 @@ function showModelRanges(name, details = node("section", undefined, "model-range
 function showProvinceDonuts() {
   const grouped = scenarios.map(scenario => record(selected, scenario));
   if (grouped.some(value => value.unverified)) return;
-  details.append(node("h3", "Climate-crop risk"));
   if (grouped[0].entries) {
     for (const [index] of grouped[0].entries.entries()) showHazards(grouped.map(value => value.entries[index]));
   } else showHazards(grouped);
@@ -1335,11 +1334,12 @@ function showDonuts(entries) {
     return {...entry, scores, total, shares: entry.hazards.map(score => score !== null && total > 0 ? score / total * 100 : 0)};
   });
   for (const [i, scenario] of scenarios.entries()) charts.append(donut(scenario, values[i]));
-  details.append(charts, node("p", "Centre: overall risk from Excel · L = Low, M = Moderate, H = High. Slices: relative raw hazard contributions.", "index-caption"));
+  details.append(node("h3", "Overall climate-crop risk"), charts, node("p", "Centre: L = Low, M = Moderate, H = High overall climate-crop risk. Coloured slices show relative hazard contributions.", "index-caption"));
   return values;
 }
 function showHazards(entries) {
   const values = showDonuts(entries);
+  details.append(node("h3", "Individual hazard scores"));
   const candidates = hazards.flatMap((hazard, i) => values.flatMap((value, scenario) => value.scores[i] !== null ? [{i, scenario, share: value.scores[i]}] : []));
   const lowest = candidates.length ? candidates.reduce((a,b) => b.share < a.share ? b : a) : null;
   const highest = candidates.length ? candidates.reduce((a,b) => b.share > a.share ? b : a) : null;
@@ -1348,7 +1348,7 @@ function showHazards(entries) {
   table.className = "hazard-table";
   table.setAttribute("aria-label", "Hazard classifications by scenario");
   const header = table.createTHead().insertRow();
-  for (const heading of ["Weighted hazard", ...scenarios.map(scenario => scenario.label)]) {
+  for (const heading of ["Hazard", ...scenarios.map(scenario => scenario.label)]) {
     const cell = node("th", heading);
     cell.scope = "col";
     header.append(cell);
@@ -1375,7 +1375,7 @@ function showHazards(entries) {
     }
   }
   const partial = values.some(value => value.hazards.includes(null));
-  details.append(table, node("small", "Weighted hazard only: SSP vulnerability × shared exposure × SSP hazard. Low up to 0.33; Moderate above 0.33 to 0.66; High above 0.66 to 1. Missing inputs show No data. These component labels are separate from Excel’s overall risk classes used by the map and centre."), node("small", "Orange / green highlight the lowest / highest weighted hazard scores across both SSPs. Ties highlight the first occurrence. Donut slices show raw hazard proportions, not probabilities or risk bands."));
+  details.append(table, node("small", "Each individual hazard score = SSP vulnerability × shared exposure × SSP hazard. Low up to 0.33; Moderate above 0.33 to 0.66; High above 0.66 to 1. Missing inputs show No data. These labels describe individual components, not the overall climate-crop risk shown above."), node("small", "Orange / green highlight the lowest / highest individual hazard scores across both SSPs. Ties highlight the first occurrence. Donut slices show relative hazard contributions, not probabilities or risk bands."));
 }
 
 cropMenu.addEventListener("change", () => { updateStyles(); updateProductionLegend(); updateHarvest(); showDetails(); });
@@ -1384,7 +1384,7 @@ document.getElementById("view").addEventListener("change", event => {
   document.querySelector(".layout").classList.toggle("yield-layout", isProduction);
   document.getElementById("risk-maps").hidden = isProduction;
   document.getElementById("production-maps").hidden = !isProduction;
-  document.querySelector("h1").textContent = isProduction ? "TMSI SFA · Crop yield" : "TMSI SFA · Climate-crop risk";
+  document.querySelector("h1").textContent = isProduction ? "TMSI SFA · Crop yield" : "TMSI SFA · Overall climate-crop risk";
   document.querySelector("main > p").textContent = isProduction ? "Compare historical crop yield, SSP projections and percentage change. All maps pan and zoom together." : "Hover for the risk class. Click a province to compare its hazard classifications. Both maps pan and zoom together.";
   const center = panels[0].map.getCenter(), zoom = panels[0].map.getZoom();
   syncing = true;
