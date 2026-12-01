@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Southeast Asia borders | Climate-crop risk comparison</title>
+<title>TMSI SFA | Climate-crop risk and crop yield</title>
 <!-- BSD 2-Clause License
 
 Copyright (c) 2010-2023, Volodymyr Agafonkin
@@ -802,7 +802,7 @@ small { display: block; color: #40576b; margin-top: 9px; }
 </head>
 <body>
 <main>
-<h1>Southeast Asia climate-crop risk</h1>
+<h1>TMSI SFA · Climate-crop risk</h1>
 <p>Hover for the risk class. Click a province to compare its hazard classifications. Both maps pan and zoom together.</p>
 <div class="controls">
 <label for="view">View</label><select id="view"><option value="risk">Climate-crop risk</option><option value="production">Crop yield</option></select>
@@ -1374,7 +1374,7 @@ document.getElementById("view").addEventListener("change", event => {
   document.querySelector(".layout").classList.toggle("yield-layout", isProduction);
   document.getElementById("risk-maps").hidden = isProduction;
   document.getElementById("production-maps").hidden = !isProduction;
-  document.querySelector("h1").textContent = isProduction ? "Southeast Asia crop yield" : "Southeast Asia climate-crop risk";
+  document.querySelector("h1").textContent = isProduction ? "TMSI SFA · Crop yield" : "TMSI SFA · Climate-crop risk";
   document.querySelector("main > p").textContent = isProduction ? "Compare historical crop yield, SSP projections and percentage change. All maps pan and zoom together." : "Hover for the risk class. Click a province to compare its hazard classifications. Both maps pan and zoom together.";
   const center = panels[0].map.getCenter(), zoom = panels[0].map.getZoom();
   syncing = true;
