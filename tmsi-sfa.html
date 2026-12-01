@@ -926,7 +926,7 @@ function updateRanking() {
   chart.hidden = !countryMenu.value;
   if (!countryMenu.value) { chart.replaceChildren(); return; }
   const rows = rankingRows();
-  chart.replaceChildren(node("h2", "Largest percentage changes · " + (countryMenu.value || "Southeast Asia")), node("p", "Top 10 provinces by absolute change in either scenario. Click a name to inspect it. Bar lengths share one scale; grey center lines mark zero."));
+  chart.replaceChildren(node("h2", "Largest changes across provinces · " + countryMenu.value + " · " + productionCrop()), node("p", "Country-wide comparison for the selected crop, not just the selected province. Top 10 provinces by absolute percentage change in either SSP. Provinces without a defined percentage change are excluded. Click a name to inspect it. Both SSPs share one bar scale; grey center lines mark zero."));
   const head = node("div", undefined, "rank-row");
   head.append(node("strong", "Province"), node("strong", "SSP2-4.5"), node("strong", "SSP5-8.5")); chart.append(head);
   const max = Math.max(1,...rows.flatMap(row => row.values.map(v => Math.abs(v ?? 0))));
