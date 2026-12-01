@@ -1240,7 +1240,6 @@ function showDetails() {
     details.append(node("h2", selected ? selected + " · " + productionCrop() : "Crop yield"));
     if (!selected) { details.append(node("p", "Select a province to compare historical and future production.")); return; }
     showModelRanges(selected);
-    showProvinceDonuts();
     return;
   }
   if (!selected) {
