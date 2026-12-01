@@ -1039,6 +1039,7 @@ function addRiskLegend(map) {
     return legend;
   };
   control.addTo(map);
+  return control;
 }
 function record(name, scenario) {
   return records[cropMenu.value]?.[name]?.[scenario.id] || {risk: null, index: null, hazards: hazards.map(() => null)};
@@ -1048,6 +1049,7 @@ function riskText(value) {
 }
 function style(feature, scenario, active = false) {
   const {name} = feature.properties;
+  if (!countryMenu.value) return {fillColor: countryBorderColors[feature.properties.country] || "#d4d8dc", fillOpacity: active ? 0.55 : 0.32, color: countryBorderColors[feature.properties.country] || "#adb5bd", weight: active ? 1.4 : 0.4};
   if (feature.properties.country !== countryMenu.value) return {fillColor: "#d4d8dc", fillOpacity: 1, color: "#b7c0c7", weight: 0.4};
   const missing = {fillColor: noData.color, fillOpacity: 1, color: active ? "#142c42" : "#98a3af", weight: active ? 2.8 : 0.6};
   if (scenario.kind && harvestVisible) {
@@ -1066,6 +1068,7 @@ function style(feature, scenario, active = false) {
 }
 function tooltip(name, scenario) {
   const tip = node("div");
+  if (!countryMenu.value) { tip.append(node("strong", provinceCountries.get(name)), "Click to open country view"); return tip; }
   if (provinceCountries.get(name) !== countryMenu.value) return tip;
   if (scenario.kind === "harvest") {
     const area = harvest[productionCrop()]?.provinces[name];
@@ -1101,7 +1104,7 @@ const panels = [...scenarios, ...productionScenarios].map(scenario => {
     }
   }
   map.on("zoomend", updateCountryLabels);
-  if (!scenario.kind) addRiskLegend(map);
+  const riskLegend = !scenario.kind ? addRiskLegend(map) : null;
   let legend = null;
   if (scenario.kind) {
     const control = L.control({position: "bottomright"});
@@ -1133,7 +1136,8 @@ const panels = [...scenarios, ...productionScenarios].map(scenario => {
     },
     onEachFeature(feature, layer) {
       const {name} = feature.properties;
-      if (name === countryMenu.value) layer.bindTooltip(node("span", name), {sticky: true});
+      if (name === countryMenu.value || (!countryMenu.value && countryBounds.has(name))) layer.bindTooltip(node("span", name), {sticky: true});
+      if (countryBounds.has(name)) layer.on("click", () => { if (!countryMenu.value) showCountry(name, map); });
     }
   }).addTo(map);
   const outlines = L.geoJSON(countryOutlines, {
@@ -1153,9 +1157,9 @@ const panels = [...scenarios, ...productionScenarios].map(scenario => {
       byName.set(name, shape);
       shape.bindTooltip(() => tooltip(name, scenario), {sticky: true});
       shape.on({
-        mouseover: () => { if (feature.properties.country === countryMenu.value) shape.setStyle(style(feature, scenario, true)); },
+        mouseover: () => { if (!countryMenu.value || feature.properties.country === countryMenu.value) shape.setStyle(style(feature, scenario, true)); },
         mouseout: () => shape.setStyle(style(feature, scenario, name === selected)),
-        click: () => { if (feature.properties.country === countryMenu.value) selectProvince(name); }
+        click: () => { if (!countryMenu.value) showCountry(feature.properties.country, map); else if (feature.properties.country === countryMenu.value) selectProvince(name); }
       });
     }
   }).addTo(map);
@@ -1168,7 +1172,7 @@ const panels = [...scenarios, ...productionScenarios].map(scenario => {
   }
   fit(map, countryBounds.get(countryMenu.value) || southeastAsiaBounds);
   updateCountryLabels();
-  return {map, scenario, layer, byName, countryLayer, legend, outlines, updateCountryLabels, harvestIcons};
+  return {map, scenario, layer, byName, countryLayer, legend, riskLegend, outlines, updateCountryLabels, harvestIcons};
 });
 for (const panel of panels) {
   panel.map.on("moveend", () => {
@@ -1188,8 +1192,8 @@ for (const panel of panels) {
 }
 function updateStyles() {
   for (const {layer, scenario, countryLayer, outlines, updateCountryLabels} of panels) {
-    countryLayer.eachLayer(shape => { shape.closeTooltip(); shape.unbindTooltip(); shape.setStyle({fillColor: "#d4d8dc", stroke: false}); if (shape.feature.properties.name === countryMenu.value) shape.bindTooltip(node("span", countryMenu.value), {sticky: true}); });
-    outlines.setStyle(feature => ({fill: false, color: feature.properties.name === countryMenu.value ? countryBorderColors[feature.properties.name] : "#adb5bd", weight: feature.properties.name === countryMenu.value ? 2 : 0.7}));
+    countryLayer.eachLayer(shape => { const name = shape.feature.properties.name; shape.closeTooltip(); shape.unbindTooltip(); shape.setStyle({fillColor: !countryMenu.value ? countryBorderColors[name] || "#d4d8dc" : "#d4d8dc", fillOpacity: !countryMenu.value && countryBorderColors[name] ? 0.32 : 1, stroke: false}); if (name === countryMenu.value || (!countryMenu.value && countryBounds.has(name))) shape.bindTooltip(node("span", name), {sticky: true}); });
+    outlines.setStyle(feature => ({fill: false, color: !countryMenu.value || feature.properties.name === countryMenu.value ? countryBorderColors[feature.properties.name] : "#adb5bd", weight: !countryMenu.value || feature.properties.name === countryMenu.value ? 2 : 0.7}));
     updateCountryLabels();
     layer.eachLayer(shape => {
       shape.closeTooltip();
@@ -1230,7 +1234,7 @@ function donut(scenario, values) {
 }
 function showDetails() {
   details.replaceChildren();
-  if (!countryMenu.value) { details.append(node("h2", "Southeast Asia overview"), node("p", "Select a country to view its crop information. No country data is displayed in this overview.")); return; }
+  if (!countryMenu.value) { details.append(node("h2", "Southeast Asia overview"), node("p", "Click a country on the map to open its crop information, charts and province view. No country data is displayed in this overview.")); return; }
   if (harvestVisible && document.getElementById("view").value === "production") showHarvestDetails();
   if (document.getElementById("view").value === "production") {
     details.append(node("h2", selected ? selected + " · " + productionCrop() : "Crop yield"));
@@ -1428,7 +1432,10 @@ function drawHarvestIcons(panel) {
 function updateHarvest() {
   const toggle = document.getElementById("harvest-toggle");
   if (toggle) toggle.disabled = !countryMenu.value;
-  for (const panel of panels) if (panel.legend) panel.legend.hidden = !countryMenu.value;
+  for (const panel of panels) {
+    if (panel.legend) panel.legend.hidden = !countryMenu.value;
+    if (panel.riskLegend) panel.riskLegend.getContainer().hidden = !countryMenu.value;
+  }
   updateStyles();
   for (const panel of panels) drawHarvestIcons(panel);
 }
