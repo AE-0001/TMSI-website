@@ -913,6 +913,7 @@ function fillProductionLegend(legend, kind, showHarvestSwitch = false) {
   const missing = node("div", undefined, "key"); missing.append(swatch(noData.color), kind === "change" ? "No data / undefined change" : "No data"); legend.append(missing);
 }
 function rankingRows() {
+  if (!countryMenu.value) return [];
   return provinces.features.filter(f => !countryMenu.value || f.properties.country === countryMenu.value)
     .map(f => ({...f.properties, values: scenarios.map(s => productionValue(f.properties.name, {...s, kind: "change"}))}))
     .filter(row => row.values.some(v => v !== null))
@@ -922,6 +923,8 @@ function rankingRows() {
 function updateRanking() {
   const chart = document.getElementById("production-ranking");
   if (!chart) return;
+  chart.hidden = !countryMenu.value;
+  if (!countryMenu.value) { chart.replaceChildren(); return; }
   const rows = rankingRows();
   chart.replaceChildren(node("h2", "Largest percentage changes · " + (countryMenu.value || "Southeast Asia")), node("p", "Top 10 provinces by absolute change in either scenario. Click a name to inspect it. Bar lengths share one scale; grey center lines mark zero."));
   const head = node("div", undefined, "rank-row");
@@ -987,12 +990,14 @@ let syncing = false;
 
 for (const crop of Object.keys(records)) cropMenu.add(new Option(crop, crop));
 const provinceCountries = new Map(provinces.features.map(({properties}) => [properties.name, properties.country]));
-countryMenu.replaceChildren();
+countryMenu.replaceChildren(new Option("Southeast Asia", ""));
 for (const country of countryBounds.keys()) countryMenu.add(new Option(country, country));
 countryMenu.value = countryBounds.has("Cambodia") ? "Cambodia" : countryBounds.keys().next().value;
 
 function updateProvinceMenu() {
   provinceMenu.replaceChildren(new Option("Choose a province", ""));
+  provinceMenu.disabled = !countryMenu.value;
+  if (!countryMenu.value) return;
   for (const country of countryBounds.keys()) {
     if (countryMenu.value && country !== countryMenu.value) continue;
     const group = document.createElement("optgroup");
@@ -1091,7 +1096,7 @@ const panels = [...scenarios, ...productionScenarios].map(scenario => {
   );
   function updateCountryLabels() {
     for (const label of countryLabels) {
-      if (label.getContent() === countryMenu.value && map.getZoom() >= 3.5) label.addTo(map);
+      if ((!countryMenu.value || label.getContent() === countryMenu.value) && map.getZoom() >= 3.5) label.addTo(map);
       else label.remove();
     }
   }
@@ -1225,6 +1230,7 @@ function donut(scenario, values) {
 }
 function showDetails() {
   details.replaceChildren();
+  if (!countryMenu.value) { details.append(node("h2", "Southeast Asia overview"), node("p", "Select a country to view its crop information. No country data is displayed in this overview.")); return; }
   if (harvestVisible && document.getElementById("view").value === "production") showHarvestDetails();
   if (document.getElementById("view").value === "production") {
     details.append(node("h2", selected ? selected + " · " + productionCrop() : "Crop yield"));
@@ -1383,9 +1389,8 @@ document.getElementById("view").addEventListener("change", event => {
 });
 provinceMenu.addEventListener("change", () => selectProvince(provinceMenu.value, true));
 function showCountry(country, map = panels[0].map) {
-  if (!country) return;
   countryMenu.value = country;
-  if (country && selected && provinceCountries.get(selected) !== country) selectProvince("");
+  if (selected && (!country || provinceCountries.get(selected) !== country)) selectProvince("");
   updateProvinceMenu();
   fit(map, countryBounds.get(country) || southeastAsiaBounds);
   updateStyles(); updateHarvest(); showDetails();
@@ -1407,7 +1412,7 @@ function cropSymbol(crop) {
 }
 function drawHarvestIcons(panel) {
   panel.harvestIcons.clearLayers();
-  if (!panel.scenario.kind || !harvestVisible || document.getElementById("view").value !== "production") return;
+  if (!countryMenu.value || !panel.scenario.kind || !harvestVisible || document.getElementById("view").value !== "production") return;
   const source = harvest[productionCrop()]?.countries[countryMenu.value];
   const bounds = panel.map.getBounds(), buckets = new Map();
   for (const point of source?.points || []) {
@@ -1421,6 +1426,9 @@ function drawHarvestIcons(panel) {
   for (const point of buckets.values()) L.marker([point[0], point[1]], {icon, pane: "harvestIcons", interactive: false, keyboard: false}).addTo(panel.harvestIcons);
 }
 function updateHarvest() {
+  const toggle = document.getElementById("harvest-toggle");
+  if (toggle) toggle.disabled = !countryMenu.value;
+  for (const panel of panels) if (panel.legend) panel.legend.hidden = !countryMenu.value;
   updateStyles();
   for (const panel of panels) drawHarvestIcons(panel);
 }
