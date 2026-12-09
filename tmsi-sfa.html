@@ -800,24 +800,33 @@ small { display: block; color: #40576b; margin-top: 9px; }
 @media (max-width: 620px) { .maps { grid-template-columns: 1fr; } .map { height: 340px; } }
 </style>
 <style>
-#hazard-maps-section { margin-top:24px; }
- .hazard-composition { display:grid; grid-template-columns: minmax(230px,0.8fr) minmax(0,3fr); gap:18px; align-items:start; }
-.hazard-map-grid { display:grid; grid-template-columns:1fr; gap:14px; }
-.hazard-map-grid .map { height:240px; }
-.component-map-equation { display:grid; grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr) 24px minmax(0,1fr); align-items:center; gap:8px; position:sticky; top:18px; }
+#hazard-maps-section { margin-top:30px; padding-top:24px; border-top:1px solid #cbd9e3; }
+.hazard-composition { display:grid; gap:28px; }
+.hazard-map-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:14px; }
+.hazard-map-grid .map { height:285px; }
+.hazard-group-heading { margin:0 0 12px; font-size:18px; color:#173c56; }
+#hazard-maps-section .map-card { box-shadow:0 3px 12px #173c560b; border-radius:12px; }
+#hazard-maps-section .map-card h2 { min-height:52px; display:flex; align-items:center; font-size:14px; line-height:1.35; padding:12px 14px; }
+.component-map-equation { display:grid; grid-template-columns:minmax(0,1fr) 34px minmax(0,1fr) 34px minmax(0,1fr); align-items:center; gap:8px; }
 .component-map-equation > div { min-width:0; }
-.component-map-equation .map { height:430px; }
-.component-times { text-align:center; font-size:30px; font-weight:700; color:#173c56; }
-.hazard-map-grid .risk-legend { font-size:11px; padding:5px; }
+.component-map-equation .map { height:400px; }
+.component-times { display:grid; place-items:center; width:34px; height:34px; border-radius:50%; border:1px solid #cbd9e3; background:white; font-size:25px; font-weight:500; color:#40576b; }
+.hazard-map-grid .risk-legend { font-size:11px; padding:7px; }
 .hazard-map-grid .risk-legend h3 { font-size:11px; }
 .hazard-map-grid .key { font-size:10px; gap:4px; }
 .hazard-map-grid .risk-legend-keys { gap:3px 8px; }
-@media(max-width:1100px) { .hazard-composition { grid-template-columns:1fr; } .hazard-map-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } .component-map-equation { position:static; } }
-@media(max-width:650px) { .hazard-map-grid { grid-template-columns:1fr; } .component-map-equation { grid-template-columns:1fr; } .component-map-equation .map { height:350px; } }
+.hazard-toolbar { display:flex; justify-content:space-between; flex-wrap:wrap; gap:14px; align-items:center; background:white; border:1px solid #cbd9e3; border-radius:12px; padding:16px 18px; margin-bottom:20px; }
+.hazard-toolbar h2 { margin:0 0 5px; font-size:22px; }
+.hazard-toolbar #hazard-map-context { margin:0; font-size:14px; }
+.hazard-toolbar .controls { margin:0; }
+.hazard-map-note { font-size:13px; margin-top:14px; }
+@media(max-width:1250px) { .hazard-map-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media(max-width:850px) { .hazard-map-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } .component-map-equation { grid-template-columns:1fr; gap:12px; } .component-times { margin:auto; } .component-map-equation .map { height:350px; } }
+@media(max-width:550px) { .hazard-map-grid { grid-template-columns:1fr; } .hazard-map-grid .map { height:320px; } }
 .hazard-province-label { background:transparent; border:0; color:#182b3d; font:600 11px/18px system-ui,sans-serif; text-align:center; white-space:nowrap; pointer-events:none; text-shadow:0 0 3px white,0 0 3px white,1px 1px 2px white; }
 .hazard-panel-header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
 
-@media(max-width:650px) { .hazard-map-grid { grid-template-columns:1fr; } }
+
 </style>
 </head>
 <body>
@@ -850,21 +859,23 @@ small { display: block; color: #40576b; margin-top: 9px; }
 <div id="details" aria-live="polite"><p>Select a province to see its hazards.</p></div>
 </aside>
 </div>
-<small>Risk and hazard scores: climate-crop-risk.xlsx. Crop yield: production-ensemble.xlsx (values and units retained as supplied; label changed as requested, without conversion to tons/hectare). Harvested area: supplied harvested-area TIFFs, hectares per grid cell. Boundaries from the supplied Southeast Asian layers. Unverified province matches remain unavailable; combined Maguindanao values sum the two source rows. The workbook reports a combined Bago area, which cannot be assigned to the separate East/West boundaries. Country selection filters this local display; login and access restrictions are not enabled.</small>
+
 <section id="hazard-maps-section" aria-labelledby="hazard-panel-title">
-<div class="hazard-panel-header"><h2 id="hazard-panel-title">Individual hazard maps</h2></div>
-<p id="hazard-map-context"></p>
-<p>Maps use the supplied values directly. Individual hazards: Low 0–0.33; Moderate &gt;0.33–0.66; High &gt;0.66–1. MC, vulnerability and exposure use a numeric 0–1 scale. Hover for exact values; grey means no data.</p>
-<div class="controls"><label for="hazard-map-ssp">Scenario</label><select id="hazard-map-ssp"><option value="SSP245">SSP2-4.5</option><option value="SSP585">SSP5-8.5</option></select><span>All maps pan and zoom together.</span></div>
+<div class="hazard-toolbar">
+<div><h2 id="hazard-panel-title">Hazards &amp; risk components</h2><p id="hazard-map-context"></p></div>
+<div class="controls"><label for="hazard-map-ssp">Scenario</label><select id="hazard-map-ssp"><option value="SSP245">SSP2-4.5</option><option value="SSP585">SSP5-8.5</option></select></div>
+</div>
 <div class="hazard-composition">
-<div class="hazard-map-grid" id="hazard-map-grid"></div>
-<div class="component-map-equation" aria-label="MC times V times E">
+<section aria-labelledby="individual-hazards-heading"><h3 class="hazard-group-heading" id="individual-hazards-heading">Individual hazards</h3><div class="hazard-map-grid" id="hazard-map-grid"></div></section>
+<section aria-labelledby="risk-components-heading"><h3 class="hazard-group-heading" id="risk-components-heading">Risk components</h3><div class="component-map-equation" aria-label="MC times V times E">
 <div id="component-mc"></div><span class="component-times" aria-hidden="true">&times;</span>
 <div id="component-v"></div><span class="component-times" aria-hidden="true">&times;</span>
 <div id="component-e"></div>
+</div></section>
 </div>
-</div>
+<p class="hazard-map-note">All maps pan and zoom together. Hover over a province for its exact value. Grey indicates no data.</p>
 </section>
+<small>Risk and hazard scores: climate-crop-risk.xlsx. Crop yield: production-ensemble.xlsx (values and units retained as supplied; label changed as requested, without conversion to tons/hectare). Harvested area: supplied harvested-area TIFFs, hectares per grid cell. Boundaries from the supplied Southeast Asian layers. Unverified province matches remain unavailable; combined Maguindanao values sum the two source rows. The workbook reports a combined Bago area, which cannot be assigned to the separate East/West boundaries. Country selection filters this local display; login and access restrictions are not enabled.</small>
 </main>
 <script>/* @preserve
  * Leaflet 1.9.4, a JS library for interactive maps. https://leafletjs.com
@@ -1613,10 +1624,11 @@ function createHazardMaps() {
     legend.onAdd = () => {
       const box = document.createElement("div"); box.className = "risk-legend";
       if (index >= 5) {
-        const title = document.createElement("h3"); title.textContent = "Supplied value · 0–1";
+        const title = document.createElement("h3"); title.textContent = ["Climate hazard index", "Vulnerability index", "Exposure index"][index-5];
         const gradient = document.createElement("div");
         gradient.style.cssText = "height:10px;background:linear-gradient(to right,#eff6ff,#186faa);margin:6px 0";
-        const scale = document.createElement("div"); scale.textContent = "0                         1"; scale.style.whiteSpace = "pre";
+        const scale = document.createElement("div"); scale.style.cssText = "display:flex;justify-content:space-between;font-size:11px;margin:3px 0 6px;min-width:130px";
+        for (const value of ["0", "0.5", "1"]) { const tick = document.createElement("span"); tick.textContent = value; scale.append(tick); }
         const missing = document.createElement("div"); missing.className = "key";
         const swatch = document.createElement("span"); swatch.className = "swatch"; swatch.style.background = noData.color;
         missing.append(swatch,document.createTextNode("No data"));
