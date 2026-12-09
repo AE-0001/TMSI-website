@@ -800,8 +800,12 @@ small { display: block; color: #40576b; margin-top: 9px; }
 @media (max-width: 620px) { .maps { grid-template-columns: 1fr; } .map { height: 340px; } }
 </style>
 <style>
-#hazard-maps-dialog { width: min(1650px,96vw); max-height:94vh; border:1px solid #9cb0c0; border-radius:10px; padding:18px; color:#182b3d; background:#edf2f6; }
-#hazard-maps-dialog::backdrop { background:#182b3d88; }
+#hazard-maps-section { margin-top:24px; }
+.hazard-component-visual { padding:24px; min-height:350px; display:flex; flex-direction:column; justify-content:center; gap:18px; }
+.hazard-component-visual h3 { font-size:28px; margin:0; text-align:center; color:#173c56; }
+.hazard-component-key { padding:12px; border:1px solid #cbd9e3; border-radius:8px; background:#f0f7fc; }
+.hazard-component-key b { display:inline-block; min-width:40px; color:#173c56; }
+
 .hazard-map-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
 .hazard-map-grid .map { height:350px; }
 .hazard-province-label { background:transparent; border:0; color:#182b3d; font:600 11px/18px system-ui,sans-serif; text-align:center; white-space:nowrap; pointer-events:none; text-shadow:0 0 3px white,0 0 3px white,1px 1px 2px white; }
@@ -819,7 +823,6 @@ small { display: block; color: #40576b; margin-top: 9px; }
 <label for="crop">Crop</label><select id="crop"></select>
 <label for="country">Country</label><select id="country"></select>
 <button id="world-view" type="button">World view</button>
-<button id="hazard-maps-button" type="button" aria-controls="hazard-maps-dialog">Hazard maps</button>
 <button id="compare-provinces" type="button" aria-controls="production-ranking" hidden>Compare provinces</button>
 </div>
 <div class="layout">
@@ -842,14 +845,14 @@ small { display: block; color: #40576b; margin-top: 9px; }
 </aside>
 </div>
 <small>Risk and hazard scores: climate-crop-risk.xlsx. Crop yield: production-ensemble.xlsx (values and units retained as supplied; label changed as requested, without conversion to tons/hectare). Harvested area: supplied harvested-area TIFFs, hectares per grid cell. Boundaries from the supplied Southeast Asian layers. Unverified province matches remain unavailable; combined Maguindanao values sum the two source rows. The workbook reports a combined Bago area, which cannot be assigned to the separate East/West boundaries. Country selection filters this local display; login and access restrictions are not enabled.</small>
-</main>
-<dialog id="hazard-maps-dialog" aria-labelledby="hazard-panel-title">
-<div class="hazard-panel-header"><h2 id="hazard-panel-title">Individual hazard maps</h2><button id="hazard-maps-close" type="button">Close hazard maps</button></div>
+<section id="hazard-maps-section" aria-labelledby="hazard-panel-title">
+<div class="hazard-panel-header"><h2 id="hazard-panel-title">Individual hazard maps</h2></div>
 <p id="hazard-map-context"></p>
 <p>Each map uses the supplied individual hazard value directly, without multiplying by vulnerability or exposure. Low: 0–0.33; Moderate: &gt;0.33–0.66; High: &gt;0.66–1. Hover for the exact value. Missing hazard values are grey. These maps are separate from overall climate-crop risk.</p>
 <div class="controls"><label for="hazard-map-ssp">Scenario</label><select id="hazard-map-ssp"><option value="SSP245">SSP2-4.5</option><option value="SSP585">SSP5-8.5</option></select><span>All five maps pan and zoom together.</span></div>
-<div class="hazard-map-grid" id="hazard-map-grid"></div>
-</dialog>
+<div class="hazard-map-grid" id="hazard-map-grid"><section class="map-card hazard-component-visual" id="hazard-component-visual" aria-label="MC times V times E"><h3>MC ? V ? E</h3><div class="hazard-component-key"><b>MC</b> Multiple Climate hazard index</div><div class="hazard-component-key"><b>V</b> Vulnerability</div><div class="hazard-component-key"><b>E</b> Exposure</div></section></div>
+</section>
+</main>
 <script>/* @preserve
  * Leaflet 1.9.4, a JS library for interactive maps. https://leafletjs.com
  * (c) 2010-2023 Vladimir Agafonkin, (c) 2010-2011 CloudMade
@@ -1498,7 +1501,7 @@ function showHarvestDetails() {
 updateStyles(); updateHarvest();
 </script>
 <script>// Additive hazard-map panel; the approved dashboard keeps its own maps and state.
-const hazardDialog = document.getElementById("hazard-maps-dialog");
+const hazardSection = document.getElementById("hazard-maps-section");
 const hazardSSP = document.getElementById("hazard-map-ssp");
 const hazardPanels = [];
 let hazardMapSyncing = false;
@@ -1579,7 +1582,7 @@ function createHazardMaps() {
     const heading = document.createElement("h2"); heading.textContent = hazard;
     const container = document.createElement("div"); container.className = "map"; container.id = "individual-hazard-map-" + index;
     container.setAttribute("aria-label", hazard + " individual hazard value map");
-    card.append(heading, container); document.getElementById("hazard-map-grid").append(card);
+    card.append(heading, container); document.getElementById("hazard-map-grid").insertBefore(card,document.getElementById("hazard-component-visual"));
     const map = L.map(container, {minZoom:0,maxZoom:12,zoomSnap:0.25});
     const labelPane = map.createPane("hazardProvinceLabels"); labelPane.style.zIndex = 450; labelPane.style.pointerEvents = "none";
     const labels = L.layerGroup().addTo(map);
@@ -1608,15 +1611,19 @@ function createHazardMaps() {
     });
   });
 }
-document.getElementById("hazard-maps-button").addEventListener("click", () => {
-  hazardDialog.showModal();
+function syncInlineHazardMaps() {
+  hazardSection.hidden = document.getElementById("view").value !== "risk";
+  if (hazardSection.hidden) return;
   if (!hazardPanels.length) createHazardMaps();
   refreshHazardMaps();
   requestAnimationFrame(fitHazardMaps);
-});
-document.getElementById("hazard-maps-close").addEventListener("click", () => hazardDialog.close());
+}
+window.addEventListener("load", syncInlineHazardMaps);
+for (const control of [cropMenu,countryMenu,document.getElementById("view")]) control.addEventListener("change",syncInlineHazardMaps);
+const showCountryBeforeHazardLayout = showCountry;
+showCountry = function(...args) { showCountryBeforeHazardLayout(...args); syncInlineHazardMaps(); };
 hazardSSP.addEventListener("change", refreshHazardMaps);
-window.addEventListener("resize", () => { if (hazardDialog.open) fitHazardMaps(); });
+window.addEventListener("resize", () => { if (!hazardSection.hidden && hazardPanels.length) fitHazardMaps(); });
 </script>
 </body>
 </html>
