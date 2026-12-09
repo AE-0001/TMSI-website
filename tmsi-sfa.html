@@ -799,6 +799,15 @@ small { display: block; color: #40576b; margin-top: 9px; }
 @media (max-width: 1020px) { .layout { grid-template-columns: 1fr; } aside { max-width: 510px; } }
 @media (max-width: 620px) { .maps { grid-template-columns: 1fr; } .map { height: 340px; } }
 </style>
+<style>
+#hazard-maps-dialog { width: min(1650px,96vw); max-height:94vh; border:1px solid #9cb0c0; border-radius:10px; padding:18px; color:#182b3d; background:#edf2f6; }
+#hazard-maps-dialog::backdrop { background:#182b3d88; }
+.hazard-map-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
+.hazard-map-grid .map { height:350px; }
+.hazard-panel-header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
+@media(max-width:1050px) { .hazard-map-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media(max-width:650px) { .hazard-map-grid { grid-template-columns:1fr; } }
+</style>
 </head>
 <body>
 <main>
@@ -809,6 +818,7 @@ small { display: block; color: #40576b; margin-top: 9px; }
 <label for="crop">Crop</label><select id="crop"></select>
 <label for="country">Country</label><select id="country"></select>
 <button id="world-view" type="button">World view</button>
+<button id="hazard-maps-button" type="button" aria-controls="hazard-maps-dialog">Hazard maps</button>
 <button id="compare-provinces" type="button" aria-controls="production-ranking" hidden>Compare provinces</button>
 </div>
 <div class="layout">
@@ -832,6 +842,13 @@ small { display: block; color: #40576b; margin-top: 9px; }
 </div>
 <small>Risk and hazard scores: climate-crop-risk.xlsx. Crop yield: production-ensemble.xlsx (values and units retained as supplied; label changed as requested, without conversion to tons/hectare). Harvested area: supplied harvested-area TIFFs, hectares per grid cell. Boundaries from the supplied Southeast Asian layers. Unverified province matches remain unavailable; combined Maguindanao values sum the two source rows. The workbook reports a combined Bago area, which cannot be assigned to the separate East/West boundaries. Country selection filters this local display; login and access restrictions are not enabled.</small>
 </main>
+<dialog id="hazard-maps-dialog" aria-labelledby="hazard-panel-title">
+<div class="hazard-panel-header"><h2 id="hazard-panel-title">Individual hazard scores</h2><button id="hazard-maps-close" type="button">Close hazard maps</button></div>
+<p id="hazard-map-context"></p>
+<p>Each score = scenario hazard × scenario vulnerability × shared exposure. Low: 0–0.33; Moderate: &gt;0.33–0.66; High: &gt;0.66–1. Missing inputs are grey. These scores are separate from overall climate-crop risk.</p>
+<div class="controls"><label for="hazard-map-ssp">Scenario</label><select id="hazard-map-ssp"><option value="SSP245">SSP2-4.5</option><option value="SSP585">SSP5-8.5</option></select><span>All five maps pan and zoom together.</span></div>
+<div class="hazard-map-grid" id="hazard-map-grid"></div>
+</dialog>
 <script>/* @preserve
  * Leaflet 1.9.4, a JS library for interactive maps. https://leafletjs.com
  * (c) 2010-2023 Vladimir Agafonkin, (c) 2010-2011 CloudMade
@@ -1478,6 +1495,94 @@ function showHarvestDetails() {
   details.append(node("small", source?.method || "Harvested-area layer has not been prepared."), node("small", "The map follows your selected crop and country. This historical area layer is not an SSP projection."));
 }
 updateStyles(); updateHarvest();
+</script>
+<script>// Additive hazard-map panel; the approved dashboard keeps its own maps and state.
+const hazardDialog = document.getElementById("hazard-maps-dialog");
+const hazardSSP = document.getElementById("hazard-map-ssp");
+const hazardPanels = [];
+let hazardMapSyncing = false;
+function hazardMapValue(name, index) {
+  const value = record(name, {id: hazardSSP.value}).hazardRisks?.[index];
+  return Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
+}
+function hazardMapClass(value) {
+  return value === null ? noData : riskClasses[value <= 0.33 ? 1 : value <= 0.66 ? 2 : 3];
+}
+function hazardMapStyle(feature, index) {
+  const country = countryMenu.value;
+  const inside = feature.properties.country === country;
+  const score = inside ? hazardMapValue(feature.properties.name, index) : null;
+  return {color: inside ? "#526775" : "#aab3bb", weight: inside ? 1 : 0.5,
+    fillColor: !country ? countryBorderColors[feature.properties.country] || noData.color : hazardMapClass(score).color,
+    fillOpacity: !country ? 0.32 : 1};
+}
+function refreshHazardMaps() {
+  document.getElementById("hazard-map-context").textContent = cropMenu.value + " · " + (countryMenu.value || "Southeast Asia — choose a country on the dashboard to see scores") + " · " + hazardSSP.selectedOptions[0].textContent;
+  for (const panel of hazardPanels) {
+    panel.layer.setStyle(feature => hazardMapStyle(feature, panel.index));
+    panel.legend.getContainer().hidden = !countryMenu.value;
+    panel.layer.eachLayer(shape => {
+      shape.unbindTooltip();
+      if (shape.feature.properties.country !== countryMenu.value) return;
+      const value = hazardMapValue(shape.feature.properties.name, panel.index);
+      const content = document.createElement("div");
+      content.textContent = shape.feature.properties.name + " · " + hazards[panel.index] + ": " + hazardMapClass(value).label + (value === null ? "" : " (score " + value.toFixed(4) + ")");
+      shape.bindTooltip(content, {sticky:true});
+    });
+  }
+}
+function fitHazardMaps() {
+  hazardMapSyncing = true;
+  try {
+    const bounds = (countryBounds.get(countryMenu.value) || southeastAsiaBounds).pad(0.1);
+    let zoom = 9;
+    for (const panel of hazardPanels) {
+      panel.map.invalidateSize({pan:false});
+      zoom = Math.min(zoom, panel.map.getBoundsZoom(bounds, false, [60,130]));
+    }
+    for (const panel of hazardPanels) panel.map.fitBounds(bounds, {paddingTopLeft:[30,30], paddingBottomRight:[30,100], maxZoom:zoom, animate:false});
+  } finally { hazardMapSyncing = false; }
+}
+function createHazardMaps() {
+  hazards.forEach((hazard, index) => {
+    const card = document.createElement("section"); card.className = "map-card";
+    const heading = document.createElement("h2"); heading.textContent = hazard;
+    const container = document.createElement("div"); container.className = "map"; container.id = "individual-hazard-map-" + index;
+    container.setAttribute("aria-label", hazard + " weighted hazard map");
+    card.append(heading, container); document.getElementById("hazard-map-grid").append(card);
+    const map = L.map(container, {minZoom:0,maxZoom:12,zoomSnap:0.25});
+    L.geoJSON(world, {style:{color:"#aab3bb",weight:0.5,fillColor:"#d4d8dc",fillOpacity:1},interactive:false}).addTo(map);
+    const layer = L.geoJSON(provinces, {style:feature => hazardMapStyle(feature,index)}).addTo(map);
+    const legend = L.control({position:"bottomright"});
+    legend.onAdd = () => {
+      const box = document.createElement("div"); box.className = "risk-legend";
+      const title = document.createElement("h3"); title.textContent = "Individual hazard score"; box.append(title);
+      const keys = document.createElement("div"); keys.className = "risk-legend-keys";
+      for (const item of [...Object.values(riskClasses),noData]) {
+        const key = document.createElement("div"); key.className = "key";
+        const swatch = document.createElement("span"); swatch.className = "swatch"; swatch.style.background = item.color;
+        key.append(swatch,document.createTextNode(item.label)); keys.append(key);
+      }
+      box.append(keys); L.DomEvent.disableClickPropagation(box); return box;
+    };
+    legend.addTo(map); hazardPanels.push({map,layer,legend,index});
+    map.on("moveend", () => {
+      if (hazardMapSyncing) return;
+      hazardMapSyncing = true;
+      try { for (const panel of hazardPanels) if (panel.map !== map) panel.map.setView(map.getCenter(),map.getZoom(),{animate:false}); }
+      finally { hazardMapSyncing = false; }
+    });
+  });
+}
+document.getElementById("hazard-maps-button").addEventListener("click", () => {
+  hazardDialog.showModal();
+  if (!hazardPanels.length) createHazardMaps();
+  refreshHazardMaps();
+  requestAnimationFrame(fitHazardMaps);
+});
+document.getElementById("hazard-maps-close").addEventListener("click", () => hazardDialog.close());
+hazardSSP.addEventListener("change", refreshHazardMaps);
+window.addEventListener("resize", () => { if (hazardDialog.open) fitHazardMaps(); });
 </script>
 </body>
 </html>
