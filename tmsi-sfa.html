@@ -804,6 +804,7 @@ small { display: block; color: #40576b; margin-top: 9px; }
 #hazard-maps-dialog::backdrop { background:#182b3d88; }
 .hazard-map-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
 .hazard-map-grid .map { height:350px; }
+.hazard-province-label { background:transparent; border:0; color:#182b3d; font:600 11px/18px system-ui,sans-serif; text-align:center; white-space:nowrap; pointer-events:none; text-shadow:0 0 3px white,0 0 3px white,1px 1px 2px white; }
 .hazard-panel-header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
 @media(max-width:1050px) { .hazard-map-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 @media(max-width:650px) { .hazard-map-grid { grid-template-columns:1fr; } }
@@ -1516,6 +1517,30 @@ function hazardMapStyle(feature, index) {
     fillColor: !country ? countryBorderColors[feature.properties.country] || noData.color : hazardMapClass(score).color,
     fillOpacity: !country ? 0.32 : 1};
 }
+function updateHazardProvinceLabels(panel) {
+  panel.labels.clearLayers();
+  if (!countryMenu.value || !panel.labelsReady) return;
+  const occupied = [];
+  const size = panel.map.getSize();
+  const legend = panel.legend.getContainer();
+  const legendWidth = legend.offsetWidth || 190, legendHeight = legend.offsetHeight || 85;
+  panel.layer.eachLayer(shape => {
+    if (shape.feature.properties.country !== countryMenu.value) return;
+    const name = shape.feature.properties.name;
+    const anchor = shape.getCenter ? shape.getCenter() : shape.getBounds().getCenter();
+    const point = panel.map.latLngToContainerPoint(anchor);
+    const width = Math.max(45, name.length * 6.3 + 10), height = 18;
+    const box = {left:point.x-width/2,right:point.x+width/2,top:point.y-height/2,bottom:point.y+height/2};
+    if (box.left < 4 || box.right > size.x-4 || box.top < 4 || box.bottom > size.y-4) return;
+    if (box.right > size.x-legendWidth-20 && box.bottom > size.y-legendHeight-35) return;
+    if (box.left < 48 && box.top < 85) return;
+    if (occupied.some(other => box.left < other.right+5 && box.right+5 > other.left && box.top < other.bottom+3 && box.bottom+3 > other.top)) return;
+    occupied.push(box);
+    const label = document.createElement("span"); label.textContent = name;
+    const icon = L.divIcon({html:label,className:"hazard-province-label",iconSize:[width,height],iconAnchor:[width/2,height/2]});
+    L.marker(anchor,{icon,interactive:false,keyboard:false,pane:"hazardProvinceLabels"}).addTo(panel.labels);
+  });
+}
 function refreshHazardMaps() {
   document.getElementById("hazard-map-context").textContent = cropMenu.value + " · " + (countryMenu.value || "Southeast Asia — choose a country on the dashboard to see scores") + " · " + hazardSSP.selectedOptions[0].textContent;
   for (const panel of hazardPanels) {
@@ -1529,6 +1554,7 @@ function refreshHazardMaps() {
       content.textContent = shape.feature.properties.name + " · " + hazards[panel.index] + ": " + hazardMapClass(value).label + (value === null ? "" : " (score " + value.toFixed(4) + ")");
       shape.bindTooltip(content, {sticky:true});
     });
+    updateHazardProvinceLabels(panel);
   }
 }
 function fitHazardMaps() {
@@ -1540,7 +1566,11 @@ function fitHazardMaps() {
       panel.map.invalidateSize({pan:false});
       zoom = Math.min(zoom, panel.map.getBoundsZoom(bounds, false, [60,130]));
     }
-    for (const panel of hazardPanels) panel.map.fitBounds(bounds, {paddingTopLeft:[30,30], paddingBottomRight:[30,100], maxZoom:zoom, animate:false});
+    for (const panel of hazardPanels) {
+      panel.map.fitBounds(bounds, {paddingTopLeft:[30,30], paddingBottomRight:[30,100], maxZoom:zoom, animate:false});
+      panel.labelsReady = true;
+      updateHazardProvinceLabels(panel);
+    }
   } finally { hazardMapSyncing = false; }
 }
 function createHazardMaps() {
@@ -1551,6 +1581,8 @@ function createHazardMaps() {
     container.setAttribute("aria-label", hazard + " weighted hazard map");
     card.append(heading, container); document.getElementById("hazard-map-grid").append(card);
     const map = L.map(container, {minZoom:0,maxZoom:12,zoomSnap:0.25});
+    const labelPane = map.createPane("hazardProvinceLabels"); labelPane.style.zIndex = 450; labelPane.style.pointerEvents = "none";
+    const labels = L.layerGroup().addTo(map);
     L.geoJSON(world, {style:{color:"#aab3bb",weight:0.5,fillColor:"#d4d8dc",fillOpacity:1},interactive:false}).addTo(map);
     const layer = L.geoJSON(provinces, {style:feature => hazardMapStyle(feature,index)}).addTo(map);
     const legend = L.control({position:"bottomright"});
@@ -1565,8 +1597,10 @@ function createHazardMaps() {
       }
       box.append(keys); L.DomEvent.disableClickPropagation(box); return box;
     };
-    legend.addTo(map); hazardPanels.push({map,layer,legend,index});
+    legend.addTo(map);
+    const panel = {map,layer,legend,index,labels}; hazardPanels.push(panel);
     map.on("moveend", () => {
+      updateHazardProvinceLabels(panel);
       if (hazardMapSyncing) return;
       hazardMapSyncing = true;
       try { for (const panel of hazardPanels) if (panel.map !== map) panel.map.setView(map.getCenter(),map.getZoom(),{animate:false}); }
