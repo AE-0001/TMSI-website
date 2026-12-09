@@ -813,7 +813,7 @@ small { display: block; color: #40576b; margin-top: 9px; }
 <body>
 <main>
 <h1>TMSI SFA · Overall climate-crop risk</h1>
-<p>Hover for the risk class. Click a province to compare its hazard classifications. Both maps pan and zoom together.</p>
+<p>Hover for the risk class. Click a province to compare its hazard values. Both maps pan and zoom together.</p>
 <div class="controls">
 <label for="view">View</label><select id="view"><option value="risk">Overall climate-crop risk</option><option value="production">Crop yield</option></select>
 <label for="crop">Crop</label><select id="crop"></select>
@@ -844,9 +844,9 @@ small { display: block; color: #40576b; margin-top: 9px; }
 <small>Risk and hazard scores: climate-crop-risk.xlsx. Crop yield: production-ensemble.xlsx (values and units retained as supplied; label changed as requested, without conversion to tons/hectare). Harvested area: supplied harvested-area TIFFs, hectares per grid cell. Boundaries from the supplied Southeast Asian layers. Unverified province matches remain unavailable; combined Maguindanao values sum the two source rows. The workbook reports a combined Bago area, which cannot be assigned to the separate East/West boundaries. Country selection filters this local display; login and access restrictions are not enabled.</small>
 </main>
 <dialog id="hazard-maps-dialog" aria-labelledby="hazard-panel-title">
-<div class="hazard-panel-header"><h2 id="hazard-panel-title">Individual hazard scores</h2><button id="hazard-maps-close" type="button">Close hazard maps</button></div>
+<div class="hazard-panel-header"><h2 id="hazard-panel-title">Individual hazard values</h2><button id="hazard-maps-close" type="button">Close hazard maps</button></div>
 <p id="hazard-map-context"></p>
-<p>Each score = scenario hazard × scenario vulnerability × shared exposure. Low: 0–0.33; Moderate: &gt;0.33–0.66; High: &gt;0.66–1. Missing inputs are grey. These scores are separate from overall climate-crop risk.</p>
+<p>Maps show the supplied hazard values for each province and scenario, without multiplication or classification. Hover for the exact value. Missing hazard values are grey. These values are separate from overall climate-crop risk.</p>
 <div class="controls"><label for="hazard-map-ssp">Scenario</label><select id="hazard-map-ssp"><option value="SSP245">SSP2-4.5</option><option value="SSP585">SSP5-8.5</option></select><span>All five maps pan and zoom together.</span></div>
 <div class="hazard-map-grid" id="hazard-map-grid"></div>
 </dialog>
@@ -1373,7 +1373,7 @@ function showProvinceDonuts() {
 function showDonuts(entries) {
   const charts = node("div", undefined, "chart-pair");
   const values = entries.map(entry => {
-    const scores = entry.hazardRisks || hazards.map(() => null);
+    const scores = entry.hazards || hazards.map(() => null);
     const total = entry.hazards.reduce((sum, score) => sum + (score ?? 0), 0);
     return {...entry, scores, total, shares: entry.hazards.map(score => score !== null && total > 0 ? score / total * 100 : 0)};
   });
@@ -1383,14 +1383,14 @@ function showDonuts(entries) {
 }
 function showHazards(entries) {
   const values = showDonuts(entries);
-  details.append(node("h3", "Individual hazard scores"));
+  details.append(node("h3", "Individual hazard values"));
   const candidates = hazards.flatMap((hazard, i) => values.flatMap((value, scenario) => value.scores[i] !== null ? [{i, scenario, share: value.scores[i]}] : []));
   const lowest = candidates.length ? candidates.reduce((a,b) => b.share < a.share ? b : a) : null;
   const highest = candidates.length ? candidates.reduce((a,b) => b.share > a.share ? b : a) : null;
   const distinct = lowest && highest && lowest.share !== highest.share;
   const table = node("table");
   table.className = "hazard-table";
-  table.setAttribute("aria-label", "Hazard classifications by scenario");
+  table.setAttribute("aria-label", "Supplied hazard values by scenario");
   const header = table.createTHead().insertRow();
   for (const heading of ["Hazard", ...scenarios.map(scenario => scenario.label)]) {
     const cell = node("th", heading);
@@ -1410,16 +1410,16 @@ function showHazards(entries) {
       if (number === null) {
         score.textContent = "No data";
       } else {
-        const cutoffs = hazardThresholds[hazard];
-        score.textContent = cutoffs ? (number <= cutoffs[0] ? "Low" : number <= cutoffs[1] ? "Moderate" : "High") : "No data";
-        score.title = "Calculated score: " + number.toFixed(6) + " (not a percentage). Vulnerability × exposure × hazard; fixed classification on a 0–1 scale.";
+        score.textContent = String(number);
+        score.style.overflowWrap = "anywhere";
+        score.title = "Supplied hazard value: " + String(number) + ". No multiplication or classification.";
         if (distinct && lowest.i === i && lowest.scenario === scenario) score.classList.add("range-min");
         if (distinct && highest.i === i && highest.scenario === scenario) score.classList.add("range-max");
       }
     }
   }
   const partial = values.some(value => value.hazards.includes(null));
-  details.append(table, node("small", "Each individual hazard score = SSP vulnerability × shared exposure × SSP hazard. Low up to 0.33; Moderate above 0.33 to 0.66; High above 0.66 to 1. Missing inputs show No data. These labels describe individual components, not the overall climate-crop risk shown above."), node("small", "Orange / green highlight the lowest / highest individual hazard scores across both SSPs. Ties highlight the first occurrence. Donut slices show relative hazard contributions, not probabilities or risk bands."));
+  details.append(table, node("small", "Exact supplied hazard values, without multiplication or classification. Missing hazard values show No data."), node("small", "Orange / green highlight the lowest / highest supplied hazard values across both SSPs. Ties highlight the first occurrence. Donut slices show relative hazard contributions, not probabilities or risk bands."));
 }
 
 cropMenu.addEventListener("change", () => { updateStyles(); updateProductionLegend(); updateHarvest(); showDetails(); });
@@ -1429,7 +1429,7 @@ document.getElementById("view").addEventListener("change", event => {
   document.getElementById("risk-maps").hidden = isProduction;
   document.getElementById("production-maps").hidden = !isProduction;
   document.querySelector("h1").textContent = isProduction ? "TMSI SFA · Crop yield" : "TMSI SFA · Overall climate-crop risk";
-  document.querySelector("main > p").textContent = isProduction ? "Compare historical crop yield, SSP projections and percentage change. All maps pan and zoom together." : "Hover for the risk class. Click a province to compare its hazard classifications. Both maps pan and zoom together.";
+  document.querySelector("main > p").textContent = isProduction ? "Compare historical crop yield, SSP projections and percentage change. All maps pan and zoom together." : "Hover for the risk class. Click a province to compare its hazard values. Both maps pan and zoom together.";
   updateProductionLegend();
   fitVisibleMaps(countryBounds.get(countryMenu.value) || southeastAsiaBounds);
   updateHarvest(); showDetails();
@@ -1503,11 +1503,13 @@ const hazardSSP = document.getElementById("hazard-map-ssp");
 const hazardPanels = [];
 let hazardMapSyncing = false;
 function hazardMapValue(name, index) {
-  const value = record(name, {id: hazardSSP.value}).hazardRisks?.[index];
-  return Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
+  const value = record(name, {id: hazardSSP.value}).hazards?.[index];
+  return Number.isFinite(value) ? value : null;
 }
 function hazardMapClass(value) {
-  return value === null ? noData : riskClasses[value <= 0.33 ? 1 : value <= 0.66 ? 2 : 3];
+  if (value === null) return noData;
+  const t = Math.max(0, Math.min(1, value));
+  return {label: String(value), color: `rgb(${Math.round(239-215*t)},${Math.round(246-135*t)},${Math.round(255-85*t)})`};
 }
 function hazardMapStyle(feature, index) {
   const country = countryMenu.value;
@@ -1542,7 +1544,7 @@ function updateHazardProvinceLabels(panel) {
   });
 }
 function refreshHazardMaps() {
-  document.getElementById("hazard-map-context").textContent = cropMenu.value + " · " + (countryMenu.value || "Southeast Asia — choose a country on the dashboard to see scores") + " · " + hazardSSP.selectedOptions[0].textContent;
+  document.getElementById("hazard-map-context").textContent = cropMenu.value + " · " + (countryMenu.value || "Southeast Asia — choose a country on the dashboard to see hazard values") + " · " + hazardSSP.selectedOptions[0].textContent;
   for (const panel of hazardPanels) {
     panel.layer.setStyle(feature => hazardMapStyle(feature, panel.index));
     panel.legend.getContainer().hidden = !countryMenu.value;
@@ -1551,7 +1553,7 @@ function refreshHazardMaps() {
       if (shape.feature.properties.country !== countryMenu.value) return;
       const value = hazardMapValue(shape.feature.properties.name, panel.index);
       const content = document.createElement("div");
-      content.textContent = shape.feature.properties.name + " · " + hazards[panel.index] + ": " + hazardMapClass(value).label + (value === null ? "" : " (score " + value.toFixed(4) + ")");
+      content.textContent = shape.feature.properties.name + " · " + hazards[panel.index] + ": " + (value === null ? "No data" : String(value));
       shape.bindTooltip(content, {sticky:true});
     });
     updateHazardProvinceLabels(panel);
@@ -1578,7 +1580,7 @@ function createHazardMaps() {
     const card = document.createElement("section"); card.className = "map-card";
     const heading = document.createElement("h2"); heading.textContent = hazard;
     const container = document.createElement("div"); container.className = "map"; container.id = "individual-hazard-map-" + index;
-    container.setAttribute("aria-label", hazard + " weighted hazard map");
+    container.setAttribute("aria-label", hazard + " supplied hazard value map");
     card.append(heading, container); document.getElementById("hazard-map-grid").append(card);
     const map = L.map(container, {minZoom:0,maxZoom:12,zoomSnap:0.25});
     const labelPane = map.createPane("hazardProvinceLabels"); labelPane.style.zIndex = 450; labelPane.style.pointerEvents = "none";
@@ -1588,9 +1590,13 @@ function createHazardMaps() {
     const legend = L.control({position:"bottomright"});
     legend.onAdd = () => {
       const box = document.createElement("div"); box.className = "risk-legend";
-      const title = document.createElement("h3"); title.textContent = "Individual hazard score"; box.append(title);
+      const title = document.createElement("h3"); title.textContent = "Hazard value · 0–1"; box.append(title);
       const keys = document.createElement("div"); keys.className = "risk-legend-keys";
-      for (const item of [...Object.values(riskClasses),noData]) {
+      const gradient = document.createElement("div");
+      gradient.style.cssText = "height:10px;background:linear-gradient(to right,rgb(239,246,255),rgb(24,111,170));margin:6px 0";
+      const scale = document.createElement("div"); scale.textContent = "0                         0.5                         1"; scale.style.cssText = "white-space:pre;font-size:11px";
+      box.append(gradient,scale);
+      for (const item of [noData]) {
         const key = document.createElement("div"); key.className = "key";
         const swatch = document.createElement("span"); swatch.className = "swatch"; swatch.style.background = item.color;
         key.append(swatch,document.createTextNode(item.label)); keys.append(key);
