@@ -813,7 +813,7 @@ small { display: block; color: #40576b; margin-top: 9px; }
 <body>
 <main>
 <h1>TMSI SFA · Overall climate-crop risk</h1>
-<p>Hover for the risk class. Click a province to compare its hazard classifications. Both maps pan and zoom together.</p>
+<p>Hover for the risk class. Click a province to compare its hazard values. Both maps pan and zoom together.</p>
 <div class="controls">
 <label for="view">View</label><select id="view"><option value="risk">Overall climate-crop risk</option><option value="production">Crop yield</option></select>
 <label for="crop">Crop</label><select id="crop"></select>
@@ -844,9 +844,9 @@ small { display: block; color: #40576b; margin-top: 9px; }
 <small>Risk and hazard scores: climate-crop-risk.xlsx. Crop yield: production-ensemble.xlsx (values and units retained as supplied; label changed as requested, without conversion to tons/hectare). Harvested area: supplied harvested-area TIFFs, hectares per grid cell. Boundaries from the supplied Southeast Asian layers. Unverified province matches remain unavailable; combined Maguindanao values sum the two source rows. The workbook reports a combined Bago area, which cannot be assigned to the separate East/West boundaries. Country selection filters this local display; login and access restrictions are not enabled.</small>
 </main>
 <dialog id="hazard-maps-dialog" aria-labelledby="hazard-panel-title">
-<div class="hazard-panel-header"><h2 id="hazard-panel-title">Individual hazard scores</h2><button id="hazard-maps-close" type="button">Close hazard maps</button></div>
+<div class="hazard-panel-header"><h2 id="hazard-panel-title">Individual hazard maps</h2><button id="hazard-maps-close" type="button">Close hazard maps</button></div>
 <p id="hazard-map-context"></p>
-<p>Each score = scenario hazard × scenario vulnerability × shared exposure. Low: 0–0.33; Moderate: &gt;0.33–0.66; High: &gt;0.66–1. Missing inputs are grey. These scores are separate from overall climate-crop risk.</p>
+<p>Each map uses the supplied individual hazard value directly, without multiplying by vulnerability or exposure. Low: 0–0.33; Moderate: &gt;0.33–0.66; High: &gt;0.66–1. Hover for the exact value. Missing hazard values are grey. These maps are separate from overall climate-crop risk.</p>
 <div class="controls"><label for="hazard-map-ssp">Scenario</label><select id="hazard-map-ssp"><option value="SSP245">SSP2-4.5</option><option value="SSP585">SSP5-8.5</option></select><span>All five maps pan and zoom together.</span></div>
 <div class="hazard-map-grid" id="hazard-map-grid"></div>
 </dialog>
@@ -1503,7 +1503,7 @@ const hazardSSP = document.getElementById("hazard-map-ssp");
 const hazardPanels = [];
 let hazardMapSyncing = false;
 function hazardMapValue(name, index) {
-  const value = record(name, {id: hazardSSP.value}).hazardRisks?.[index];
+  const value = record(name, {id: hazardSSP.value}).hazards?.[index];
   return Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
 }
 function hazardMapClass(value) {
@@ -1551,7 +1551,7 @@ function refreshHazardMaps() {
       if (shape.feature.properties.country !== countryMenu.value) return;
       const value = hazardMapValue(shape.feature.properties.name, panel.index);
       const content = document.createElement("div");
-      content.textContent = shape.feature.properties.name + " · " + hazards[panel.index] + ": " + hazardMapClass(value).label + (value === null ? "" : " (score " + value.toFixed(4) + ")");
+      content.textContent = shape.feature.properties.name + " · " + hazards[panel.index] + ": " + hazardMapClass(value).label + (value === null ? "" : " (hazard value " + String(value) + ")");
       shape.bindTooltip(content, {sticky:true});
     });
     updateHazardProvinceLabels(panel);
@@ -1578,7 +1578,7 @@ function createHazardMaps() {
     const card = document.createElement("section"); card.className = "map-card";
     const heading = document.createElement("h2"); heading.textContent = hazard;
     const container = document.createElement("div"); container.className = "map"; container.id = "individual-hazard-map-" + index;
-    container.setAttribute("aria-label", hazard + " weighted hazard map");
+    container.setAttribute("aria-label", hazard + " individual hazard value map");
     card.append(heading, container); document.getElementById("hazard-map-grid").append(card);
     const map = L.map(container, {minZoom:0,maxZoom:12,zoomSnap:0.25});
     const labelPane = map.createPane("hazardProvinceLabels"); labelPane.style.zIndex = 450; labelPane.style.pointerEvents = "none";
@@ -1588,7 +1588,7 @@ function createHazardMaps() {
     const legend = L.control({position:"bottomright"});
     legend.onAdd = () => {
       const box = document.createElement("div"); box.className = "risk-legend";
-      const title = document.createElement("h3"); title.textContent = "Individual hazard score"; box.append(title);
+      const title = document.createElement("h3"); title.textContent = "Individual hazard value"; box.append(title);
       const keys = document.createElement("div"); keys.className = "risk-legend-keys";
       for (const item of [...Object.values(riskClasses),noData]) {
         const key = document.createElement("div"); key.className = "key";
