@@ -801,16 +801,22 @@ small { display: block; color: #40576b; margin-top: 9px; }
 </style>
 <style>
 #hazard-maps-section { margin-top:24px; }
-.hazard-component-visual { padding:24px; min-height:350px; display:flex; flex-direction:column; justify-content:center; gap:18px; }
-.hazard-component-visual h3 { font-size:28px; margin:0; text-align:center; color:#173c56; }
-.hazard-component-key { padding:12px; border:1px solid #cbd9e3; border-radius:8px; background:#f0f7fc; }
-.hazard-component-key b { display:inline-block; min-width:40px; color:#173c56; }
-
-.hazard-map-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; }
-.hazard-map-grid .map { height:350px; }
+ .hazard-composition { display:grid; grid-template-columns: minmax(230px,0.8fr) minmax(0,3fr); gap:18px; align-items:start; }
+.hazard-map-grid { display:grid; grid-template-columns:1fr; gap:14px; }
+.hazard-map-grid .map { height:240px; }
+.component-map-equation { display:grid; grid-template-columns:minmax(0,1fr) 24px minmax(0,1fr) 24px minmax(0,1fr); align-items:center; gap:8px; position:sticky; top:18px; }
+.component-map-equation > div { min-width:0; }
+.component-map-equation .map { height:430px; }
+.component-times { text-align:center; font-size:30px; font-weight:700; color:#173c56; }
+.hazard-map-grid .risk-legend { font-size:11px; padding:5px; }
+.hazard-map-grid .risk-legend h3 { font-size:11px; }
+.hazard-map-grid .key { font-size:10px; gap:4px; }
+.hazard-map-grid .risk-legend-keys { gap:3px 8px; }
+@media(max-width:1100px) { .hazard-composition { grid-template-columns:1fr; } .hazard-map-grid { grid-template-columns:repeat(3,minmax(0,1fr)); } .component-map-equation { position:static; } }
+@media(max-width:650px) { .hazard-map-grid { grid-template-columns:1fr; } .component-map-equation { grid-template-columns:1fr; } .component-map-equation .map { height:350px; } }
 .hazard-province-label { background:transparent; border:0; color:#182b3d; font:600 11px/18px system-ui,sans-serif; text-align:center; white-space:nowrap; pointer-events:none; text-shadow:0 0 3px white,0 0 3px white,1px 1px 2px white; }
 .hazard-panel-header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
-@media(max-width:1050px) { .hazard-map-grid { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+
 @media(max-width:650px) { .hazard-map-grid { grid-template-columns:1fr; } }
 </style>
 </head>
@@ -848,9 +854,16 @@ small { display: block; color: #40576b; margin-top: 9px; }
 <section id="hazard-maps-section" aria-labelledby="hazard-panel-title">
 <div class="hazard-panel-header"><h2 id="hazard-panel-title">Individual hazard maps</h2></div>
 <p id="hazard-map-context"></p>
-<p>Each map uses the supplied individual hazard value directly, without multiplying by vulnerability or exposure. Low: 0–0.33; Moderate: &gt;0.33–0.66; High: &gt;0.66–1. Hover for the exact value. Missing hazard values are grey. These maps are separate from overall climate-crop risk.</p>
-<div class="controls"><label for="hazard-map-ssp">Scenario</label><select id="hazard-map-ssp"><option value="SSP245">SSP2-4.5</option><option value="SSP585">SSP5-8.5</option></select><span>All five maps pan and zoom together.</span></div>
-<div class="hazard-map-grid" id="hazard-map-grid"><section class="map-card hazard-component-visual" id="hazard-component-visual" aria-label="MC times V times E"><h3>MC ? V ? E</h3><div class="hazard-component-key"><b>MC</b> Multiple Climate hazard index</div><div class="hazard-component-key"><b>V</b> Vulnerability</div><div class="hazard-component-key"><b>E</b> Exposure</div></section></div>
+<p>Maps use the supplied values directly. Individual hazards: Low 0–0.33; Moderate &gt;0.33–0.66; High &gt;0.66–1. MC, vulnerability and exposure use a numeric 0–1 scale. Hover for exact values; grey means no data.</p>
+<div class="controls"><label for="hazard-map-ssp">Scenario</label><select id="hazard-map-ssp"><option value="SSP245">SSP2-4.5</option><option value="SSP585">SSP5-8.5</option></select><span>All maps pan and zoom together.</span></div>
+<div class="hazard-composition">
+<div class="hazard-map-grid" id="hazard-map-grid"></div>
+<div class="component-map-equation" aria-label="MC times V times E">
+<div id="component-mc"></div><span class="component-times" aria-hidden="true">&times;</span>
+<div id="component-v"></div><span class="component-times" aria-hidden="true">&times;</span>
+<div id="component-e"></div>
+</div>
+</div>
 </section>
 </main>
 <script>/* @preserve
@@ -1504,20 +1517,26 @@ updateStyles(); updateHarvest();
 const hazardSection = document.getElementById("hazard-maps-section");
 const hazardSSP = document.getElementById("hazard-map-ssp");
 const hazardPanels = [];
+const hazardMapLayers = [...hazards, "MC · Multiple Climate hazard index", "V · Vulnerability", "E · Exposure"];
 let hazardMapSyncing = false;
 function hazardMapValue(name, index) {
-  const value = record(name, {id: hazardSSP.value}).hazards?.[index];
+  const entry = record(name, {id: hazardSSP.value});
+  const value = index < 5 ? entry.hazards?.[index] : index === 5 ? entry.index : index === 6 ? entry.vulnerability : entry.exposure;
   return Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
 }
 function hazardMapClass(value) {
   return value === null ? noData : riskClasses[value <= 0.33 ? 1 : value <= 0.66 ? 2 : 3];
+}
+function componentMapColor(value) {
+  if (value === null) return noData.color;
+  return `rgb(${Math.round(239-215*value)},${Math.round(246-135*value)},${Math.round(255-85*value)})`;
 }
 function hazardMapStyle(feature, index) {
   const country = countryMenu.value;
   const inside = feature.properties.country === country;
   const score = inside ? hazardMapValue(feature.properties.name, index) : null;
   return {color: inside ? "#526775" : "#aab3bb", weight: inside ? 1 : 0.5,
-    fillColor: !country ? countryBorderColors[feature.properties.country] || noData.color : hazardMapClass(score).color,
+    fillColor: !country ? countryBorderColors[feature.properties.country] || noData.color : index < 5 ? hazardMapClass(score).color : componentMapColor(score),
     fillOpacity: !country ? 0.32 : 1};
 }
 function updateHazardProvinceLabels(panel) {
@@ -1554,7 +1573,7 @@ function refreshHazardMaps() {
       if (shape.feature.properties.country !== countryMenu.value) return;
       const value = hazardMapValue(shape.feature.properties.name, panel.index);
       const content = document.createElement("div");
-      content.textContent = shape.feature.properties.name + " · " + hazards[panel.index] + ": " + hazardMapClass(value).label + (value === null ? "" : " (hazard value " + String(value) + ")");
+      content.textContent = shape.feature.properties.name + " · " + hazardMapLayers[panel.index] + ": " + (panel.index < 5 ? hazardMapClass(value).label + (value === null ? "" : " (hazard value " + String(value) + ")") : value === null ? "No data" : String(value));
       shape.bindTooltip(content, {sticky:true});
     });
     updateHazardProvinceLabels(panel);
@@ -1577,12 +1596,14 @@ function fitHazardMaps() {
   } finally { hazardMapSyncing = false; }
 }
 function createHazardMaps() {
-  hazards.forEach((hazard, index) => {
+  hazardMapLayers.forEach((hazard, index) => {
     const card = document.createElement("section"); card.className = "map-card";
     const heading = document.createElement("h2"); heading.textContent = hazard;
     const container = document.createElement("div"); container.className = "map"; container.id = "individual-hazard-map-" + index;
     container.setAttribute("aria-label", hazard + " individual hazard value map");
-    card.append(heading, container); document.getElementById("hazard-map-grid").insertBefore(card,document.getElementById("hazard-component-visual"));
+    card.append(heading, container);
+    if (index < 5) document.getElementById("hazard-map-grid").append(card);
+    else document.getElementById(["component-mc", "component-v", "component-e"][index-5]).append(card);
     const map = L.map(container, {minZoom:0,maxZoom:12,zoomSnap:0.25});
     const labelPane = map.createPane("hazardProvinceLabels"); labelPane.style.zIndex = 450; labelPane.style.pointerEvents = "none";
     const labels = L.layerGroup().addTo(map);
@@ -1591,6 +1612,17 @@ function createHazardMaps() {
     const legend = L.control({position:"bottomright"});
     legend.onAdd = () => {
       const box = document.createElement("div"); box.className = "risk-legend";
+      if (index >= 5) {
+        const title = document.createElement("h3"); title.textContent = "Supplied value · 0–1";
+        const gradient = document.createElement("div");
+        gradient.style.cssText = "height:10px;background:linear-gradient(to right,#eff6ff,#186faa);margin:6px 0";
+        const scale = document.createElement("div"); scale.textContent = "0                         1"; scale.style.whiteSpace = "pre";
+        const missing = document.createElement("div"); missing.className = "key";
+        const swatch = document.createElement("span"); swatch.className = "swatch"; swatch.style.background = noData.color;
+        missing.append(swatch,document.createTextNode("No data"));
+        box.append(title,gradient,scale,missing);
+        L.DomEvent.disableClickPropagation(box); return box;
+      }
       const title = document.createElement("h3"); title.textContent = "Individual hazard value"; box.append(title);
       const keys = document.createElement("div"); keys.className = "risk-legend-keys";
       for (const item of [...Object.values(riskClasses),noData]) {
