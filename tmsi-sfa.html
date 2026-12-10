@@ -827,6 +827,31 @@ small { display: block; color: #40576b; margin-top: 9px; }
 .hazard-panel-header { display:flex; justify-content:space-between; align-items:center; gap:12px; margin-bottom:12px; }
 
 
+
+#hazard-maps-section { margin-top:20px; border-top:0; padding-top:0; }
+.hazard-composition { gap:22px; }
+.story-stage { border:1px solid #cbd9e3; border-radius:16px; padding:20px; background:#f7fafc; }
+.story-heading { display:flex; align-items:center; gap:14px; margin:0 0 20px; }
+.story-heading h2,.story-heading h3 { font-size:21px; margin:0 0 4px; color:#173c56; }
+.story-heading p { font-size:14px; margin:0; }
+.story-step { display:grid; place-items:center; flex:none; width:42px; height:42px; border-radius:12px; background:#173c56; color:white; font-size:15px; font-weight:750; }
+.hazard-combination { display:flex; flex-direction:column; align-items:center; text-align:center; margin:18px 12% 0; padding-top:18px; border-top:2px solid #a8c3d5; position:relative; gap:7px; }
+.hazard-combination::before { content:""; width:2px; height:16px; background:#a8c3d5; position:absolute; top:-1px; }
+.hazard-combination > span { font-size:12px; color:#40576b; letter-spacing:.03em; }
+.hazard-combination strong { border:1px solid #b6cddb; background:white; color:#173c56; padding:10px 16px; border-radius:9px; font-size:15px; }
+.hazard-combination b { display:inline-block; border-radius:5px; background:#173c56; color:white; padding:3px 7px; margin-left:7px; }
+.component-stage { background:#eef5fa; }
+.component-caption { display:flex; flex-direction:column; gap:5px; margin-bottom:12px; min-height:48px; }
+.component-caption b { color:#173c56; font-size:15px; }
+.component-caption span { font-size:13px; color:#40576b; }
+.component-map-equation { align-items:start; }
+.component-times { align-self:center; }
+#component-mc .map-card { border:2px solid #769eb7; }
+.story-result-heading { background:#173c56; color:white; padding:20px; border-radius:14px; margin:24px 0 16px; }
+.story-result-heading h2,.story-result-heading p { color:white; }
+.story-result-heading .story-step { background:#ffffff24; border:1px solid #ffffff40; }
+.story-tag { margin-left:auto; font-size:12px; border:1px solid #ffffff60; border-radius:20px; padding:6px 12px; white-space:nowrap; }
+@media(max-width:650px) { .story-stage { padding:14px; } .story-heading h2,.story-heading h3 { font-size:18px; } .story-tag { display:none; } .hazard-combination { margin-left:0; margin-right:0; } }
 </style>
 </head>
 <body>
@@ -840,6 +865,28 @@ small { display: block; color: #40576b; margin-top: 9px; }
 <button id="world-view" type="button">World view</button>
 <button id="compare-provinces" type="button" aria-controls="production-ranking" hidden>Compare provinces</button>
 </div>
+<section id="hazard-maps-section" aria-labelledby="hazard-panel-title">
+<div class="hazard-toolbar">
+<div><h2 id="hazard-panel-title">From climate hazards to crop risk</h2><p id="hazard-map-context"></p></div>
+<div class="controls"><label for="hazard-map-ssp">Scenario</label><select id="hazard-map-ssp"><option value="SSP245">SSP2-4.5</option><option value="SSP585">SSP5-8.5</option></select></div>
+</div>
+<div class="hazard-composition">
+<section class="story-stage hazard-stage" aria-labelledby="individual-hazards-heading">
+<header class="story-heading"><span class="story-step">01</span><div><h3 id="individual-hazards-heading">Individual climate hazards</h3><p>Five climate pressures, shown province by province.</p></div></header>
+<div class="hazard-map-grid" id="hazard-map-grid"></div>
+<div class="hazard-combination"><span>Combined climate hazards</span><strong>Multiple Climate Hazard Index <b>MC</b></strong></div>
+</section>
+<section class="story-stage component-stage" aria-labelledby="risk-components-heading">
+<header class="story-heading"><span class="story-step">02</span><div><h3 id="risk-components-heading">Combined hazard, vulnerability &amp; exposure</h3><p>The three components of overall climate-crop risk.</p></div></header>
+<div class="component-map-equation" aria-label="MC times V times E">
+<div class="component-column"><div class="component-caption"><b>Combined climate hazard</b><span>The combined climate pressures</span></div><div id="component-mc"></div></div><span class="component-times" aria-hidden="true">&times;</span>
+<div class="component-column"><div class="component-caption"><b>Crop vulnerability</b><span>How susceptible the crop is</span></div><div id="component-v"></div></div><span class="component-times" aria-hidden="true">&times;</span>
+<div class="component-column"><div class="component-caption"><b>Crop exposure</b><span>The crop exposed to those pressures</span></div><div id="component-e"></div></div>
+</div></section>
+</div>
+<p class="hazard-map-note">All maps pan and zoom together. Hover over a province for its exact value. Grey indicates no data.</p>
+</section>
+<header class="story-heading story-result-heading" id="overall-story-heading"><span class="story-step">03</span><div><h2>Overall climate-crop risk</h2><p>Compare the two future scenarios, then select a province for the detail.</p></div><span class="story-tag">Final comparison</span></header>
 <div class="layout">
 <div class="maps" id="risk-maps">
 <section class="map-card"><h2>SSP2-4.5</h2><div class="map" id="map245" aria-label="SSP2-4.5 climate-crop risk map"></div></section>
@@ -859,22 +906,6 @@ small { display: block; color: #40576b; margin-top: 9px; }
 <div id="details" aria-live="polite"><p>Select a province to see its hazards.</p></div>
 </aside>
 </div>
-
-<section id="hazard-maps-section" aria-labelledby="hazard-panel-title">
-<div class="hazard-toolbar">
-<div><h2 id="hazard-panel-title">Hazards &amp; risk components</h2><p id="hazard-map-context"></p></div>
-<div class="controls"><label for="hazard-map-ssp">Scenario</label><select id="hazard-map-ssp"><option value="SSP245">SSP2-4.5</option><option value="SSP585">SSP5-8.5</option></select></div>
-</div>
-<div class="hazard-composition">
-<section aria-labelledby="individual-hazards-heading"><h3 class="hazard-group-heading" id="individual-hazards-heading">Individual hazards</h3><div class="hazard-map-grid" id="hazard-map-grid"></div></section>
-<section aria-labelledby="risk-components-heading"><h3 class="hazard-group-heading" id="risk-components-heading">Risk components</h3><div class="component-map-equation" aria-label="MC times V times E">
-<div id="component-mc"></div><span class="component-times" aria-hidden="true">&times;</span>
-<div id="component-v"></div><span class="component-times" aria-hidden="true">&times;</span>
-<div id="component-e"></div>
-</div></section>
-</div>
-<p class="hazard-map-note">All maps pan and zoom together. Hover over a province for its exact value. Grey indicates no data.</p>
-</section>
 <small>Risk and hazard scores: climate-crop-risk.xlsx. Crop yield: production-ensemble.xlsx (values and units retained as supplied; label changed as requested, without conversion to tons/hectare). Harvested area: supplied harvested-area TIFFs, hectares per grid cell. Boundaries from the supplied Southeast Asian layers. Unverified province matches remain unavailable; combined Maguindanao values sum the two source rows. The workbook reports a combined Bago area, which cannot be assigned to the separate East/West boundaries. Country selection filters this local display; login and access restrictions are not enabled.</small>
 </main>
 <script>/* @preserve
@@ -1657,6 +1688,7 @@ function createHazardMaps() {
 }
 function syncInlineHazardMaps() {
   hazardSection.hidden = document.getElementById("view").value !== "risk";
+  document.getElementById("overall-story-heading").hidden = hazardSection.hidden;
   if (hazardSection.hidden) return;
   if (!hazardPanels.length) createHazardMaps();
   refreshHazardMaps();
