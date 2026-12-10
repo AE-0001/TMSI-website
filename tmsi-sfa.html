@@ -852,23 +852,37 @@ small { display: block; color: #40576b; margin-top: 9px; }
 .story-result-heading .story-step { background:#ffffff24; border:1px solid #ffffff40; }
 .story-tag { margin-left:auto; font-size:12px; border:1px solid #ffffff60; border-radius:20px; padding:6px 12px; white-space:nowrap; }
 @media(max-width:650px) { .story-stage { padding:14px; } .story-heading h2,.story-heading h3 { font-size:18px; } .story-tag { display:none; } .hazard-combination { margin-left:0; margin-right:0; } }
+
+.shared-map-controls { position:sticky; top:0; z-index:2000; background:#fffffffa; border:1px solid #cbd9e3; border-radius:12px; padding:12px 16px; margin:18px 0; box-shadow:0 3px 12px #173c5612; }
+.shared-map-controls .controls { margin:0; gap:8px; }
+.shared-map-controls label[for="province"] { display:inline; margin:0; }
+.shared-map-controls #province { width:auto; min-width:170px; max-width:250px; margin:0; }
+#hazard-scenario-control { display:inline-flex; align-items:center; gap:8px; }
+#linked-province-context { margin:9px 0 0; color:#173c56; font-size:13px; }
+@media(max-width:650px) { .shared-map-controls { padding:10px; } .shared-map-controls .controls { gap:6px; } .shared-map-controls button,.shared-map-controls select { font-size:13px; padding:6px; } .shared-map-controls #province { max-width:190px; min-width:120px; } }
 </style>
 </head>
 <body>
 <main>
 <h1>TMSI SFA · Overall climate-crop risk</h1>
 <p>Hover for the risk class. Click a province to compare its hazard values. Both maps pan and zoom together.</p>
+<div class="shared-map-controls">
 <div class="controls">
 <label for="view">View</label><select id="view"><option value="risk">Overall climate-crop risk</option><option value="production">Crop yield</option></select>
 <label for="crop">Crop</label><select id="crop"></select>
 <label for="country">Country</label><select id="country"></select>
+<label for="province">Province</label><select id="province"><option value="">Choose a province</option></select>
+<span id="hazard-scenario-control"><label for="hazard-map-ssp">Hazard scenario</label> <select id="hazard-map-ssp"><option value="SSP245">SSP2-4.5</option><option value="SSP585">SSP5-8.5</option></select></span>
 <button id="world-view" type="button">World view</button>
 <button id="compare-provinces" type="button" aria-controls="production-ranking" hidden>Compare provinces</button>
 </div>
+<p id="linked-province-context" aria-live="polite">Choose a province above or click one on any map to compare it across all views.</p>
+</div>
+
 <section id="hazard-maps-section" aria-labelledby="hazard-panel-title">
 <div class="hazard-toolbar">
 <div><h2 id="hazard-panel-title">From climate hazards to crop risk</h2><p id="hazard-map-context"></p></div>
-<div class="controls"><label for="hazard-map-ssp">Scenario</label><select id="hazard-map-ssp"><option value="SSP245">SSP2-4.5</option><option value="SSP585">SSP5-8.5</option></select></div>
+
 </div>
 <div class="hazard-composition">
 <section class="story-stage hazard-stage" aria-labelledby="individual-hazards-heading">
@@ -901,8 +915,6 @@ small { display: block; color: #40576b; margin-top: 9px; }
 <section class="map-card production-wide ranking" id="production-ranking" aria-label="Province percentage change ranking"></section>
 </div>
 <aside aria-label="Province hazards">
-<label for="province">Province</label>
-<select id="province"><option value="">Choose a province</option></select>
 <div id="details" aria-live="polite"><p>Select a province to see its hazards.</p></div>
 </aside>
 </div>
@@ -1576,10 +1588,15 @@ function componentMapColor(value) {
 function hazardMapStyle(feature, index) {
   const country = countryMenu.value;
   const inside = feature.properties.country === country;
+  const active = inside && feature.properties.name === selected;
   const score = inside ? hazardMapValue(feature.properties.name, index) : null;
-  return {color: inside ? "#526775" : "#aab3bb", weight: inside ? 1 : 0.5,
+  return {color: active ? "#102f46" : inside ? "#526775" : "#aab3bb", weight: active ? 3 : inside ? 1 : 0.5,
     fillColor: !country ? countryBorderColors[feature.properties.country] || noData.color : index < 5 ? hazardMapClass(score).color : componentMapColor(score),
     fillOpacity: !country ? 0.32 : 1};
+}
+function selectHazardMapProvince(feature) {
+  if (!countryMenu.value) showCountry(feature.properties.country);
+  else if (feature.properties.country === countryMenu.value) selectProvince(feature.properties.name);
 }
 function updateHazardProvinceLabels(panel) {
   panel.labels.clearLayers();
@@ -1606,11 +1623,14 @@ function updateHazardProvinceLabels(panel) {
   });
 }
 function refreshHazardMaps() {
+  const selection = document.getElementById("linked-province-context");
+  selection.textContent = selected ? "Selected province: " + selected + " · Highlighted across all maps" : "Choose a province above or click one on any map to compare it across all views.";
   document.getElementById("hazard-map-context").textContent = cropMenu.value + " · " + (countryMenu.value || "Southeast Asia — choose a country on the dashboard to see scores") + " · " + hazardSSP.selectedOptions[0].textContent;
   for (const panel of hazardPanels) {
     panel.layer.setStyle(feature => hazardMapStyle(feature, panel.index));
     panel.legend.getContainer().hidden = !countryMenu.value;
     panel.layer.eachLayer(shape => {
+      if (shape.feature.properties.name === selected && shape.feature.properties.country === countryMenu.value) shape.bringToFront();
       shape.unbindTooltip();
       if (shape.feature.properties.country !== countryMenu.value) return;
       const value = hazardMapValue(shape.feature.properties.name, panel.index);
@@ -1650,7 +1670,12 @@ function createHazardMaps() {
     const labelPane = map.createPane("hazardProvinceLabels"); labelPane.style.zIndex = 450; labelPane.style.pointerEvents = "none";
     const labels = L.layerGroup().addTo(map);
     L.geoJSON(world, {style:{color:"#aab3bb",weight:0.5,fillColor:"#d4d8dc",fillOpacity:1},interactive:false}).addTo(map);
-    const layer = L.geoJSON(provinces, {style:feature => hazardMapStyle(feature,index)}).addTo(map);
+    const layer = L.geoJSON(provinces, {
+      style:feature => hazardMapStyle(feature,index),
+      onEachFeature(feature, shape) {
+        shape.on("click", () => selectHazardMapProvince(feature));
+      }
+    }).addTo(map);
     const legend = L.control({position:"bottomright"});
     legend.onAdd = () => {
       const box = document.createElement("div"); box.className = "risk-legend";
@@ -1689,6 +1714,8 @@ function createHazardMaps() {
 function syncInlineHazardMaps() {
   hazardSection.hidden = document.getElementById("view").value !== "risk";
   document.getElementById("overall-story-heading").hidden = hazardSection.hidden;
+  document.getElementById("hazard-scenario-control").hidden = hazardSection.hidden;
+  document.getElementById("linked-province-context").hidden = hazardSection.hidden;
   if (hazardSection.hidden) return;
   if (!hazardPanels.length) createHazardMaps();
   refreshHazardMaps();
@@ -1698,6 +1725,8 @@ window.addEventListener("load", syncInlineHazardMaps);
 for (const control of [cropMenu,countryMenu,document.getElementById("view")]) control.addEventListener("change",syncInlineHazardMaps);
 const showCountryBeforeHazardLayout = showCountry;
 showCountry = function(...args) { showCountryBeforeHazardLayout(...args); syncInlineHazardMaps(); };
+const selectProvinceBeforeLinkedMaps = selectProvince;
+selectProvince = function(...args) { selectProvinceBeforeLinkedMaps(...args); refreshHazardMaps(); };
 hazardSSP.addEventListener("change", refreshHazardMaps);
 window.addEventListener("resize", () => { if (!hazardSection.hidden && hazardPanels.length) fitHazardMaps(); });
 </script>
