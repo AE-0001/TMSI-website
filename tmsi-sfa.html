@@ -834,7 +834,7 @@ small { display: block; color: #40576b; margin-top: 9px; }
 .story-heading { display:flex; align-items:center; gap:14px; margin:0 0 20px; }
 .story-heading h2,.story-heading h3 { font-size:21px; margin:0 0 4px; color:#173c56; }
 .story-heading p { font-size:14px; margin:0; }
-.story-step { display:grid; place-items:center; flex:none; width:42px; height:42px; border-radius:12px; background:#173c56; color:white; font-size:15px; font-weight:750; }
+.story-step { display:grid; place-items:center; flex:none; min-width:42px; height:42px; padding:0 12px; white-space:nowrap; border-radius:12px; background:#173c56; color:white; font-size:11px; letter-spacing:.04em; font-weight:750; }
 .hazard-combination { display:flex; flex-direction:column; align-items:center; text-align:center; margin:18px 12% 0; padding-top:18px; border-top:2px solid #a8c3d5; position:relative; gap:7px; }
 .hazard-combination::before { content:""; width:2px; height:16px; background:#a8c3d5; position:absolute; top:-1px; }
 .hazard-combination > span { font-size:12px; color:#40576b; letter-spacing:.03em; }
@@ -886,12 +886,12 @@ small { display: block; color: #40576b; margin-top: 9px; }
 </div>
 <div class="hazard-composition">
 <section class="story-stage hazard-stage" aria-labelledby="individual-hazards-heading">
-<header class="story-heading"><span class="story-step">01</span><div><h3 id="individual-hazards-heading">Individual climate hazards</h3><p>Five climate pressures, shown province by province.</p></div></header>
+<header class="story-heading"><span class="story-step">HAZARDS</span><div><h3 id="individual-hazards-heading">Individual climate hazards</h3><p>Five climate pressures, shown province by province.</p></div></header>
 <div class="hazard-map-grid" id="hazard-map-grid"></div>
 <div class="hazard-combination"><span>Combined climate hazards</span><strong>Multiple Climate Hazard Index <b>MC</b></strong></div>
 </section>
 <section class="story-stage component-stage" aria-labelledby="risk-components-heading">
-<header class="story-heading"><span class="story-step">02</span><div><h3 id="risk-components-heading">Combined hazard, vulnerability &amp; exposure</h3><p>The three components of overall climate-crop risk.</p></div></header>
+<header class="story-heading"><span class="story-step">COMPONENTS</span><div><h3 id="risk-components-heading">Combined hazard, vulnerability &amp; exposure</h3><p>The three components of overall climate-crop risk.</p></div></header>
 <div class="component-map-equation" aria-label="MC times V times E">
 <div class="component-column"><div class="component-caption"><b>Combined climate hazard</b><span>The combined climate pressures</span></div><div id="component-mc"></div></div><span class="component-times" aria-hidden="true">&times;</span>
 <div class="component-column"><div class="component-caption"><b>Crop vulnerability</b><span>How susceptible the crop is</span></div><div id="component-v"></div></div><span class="component-times" aria-hidden="true">&times;</span>
@@ -900,7 +900,7 @@ small { display: block; color: #40576b; margin-top: 9px; }
 </div>
 <p class="hazard-map-note">All maps pan and zoom together. Hover over a province for its exact value. Grey indicates no data.</p>
 </section>
-<header class="story-heading story-result-heading" id="overall-story-heading"><span class="story-step">03</span><div><h2>Overall climate-crop risk</h2><p>Compare the two future scenarios, then select a province for the detail.</p></div><span class="story-tag">Final comparison</span></header>
+<header class="story-heading story-result-heading" id="overall-story-heading"><span class="story-step">OVERALL RISK</span><div><h2>Overall climate-crop risk</h2><p>Compare the two future scenarios, then select a province for the detail.</p></div><span class="story-tag">Final comparison</span></header>
 <div class="layout">
 <div class="maps" id="risk-maps">
 <section class="map-card"><h2>SSP2-4.5</h2><div class="map" id="map245" aria-label="SSP2-4.5 climate-crop risk map"></div></section>
